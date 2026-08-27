@@ -236,6 +236,75 @@ Screens['caja'] = {
   }
 };
 
+/* Cash management — dashboard de liquidez (maqueta; misma UI que specs/home-spec.html). */
+Screens['cash-mng'] = {
+  title: 'Cash management',
+  render(view) {
+    view.innerHTML = `
+    ${premiumHead('Cash management','Posición de liquidez y flujos de tu empresa.','inicio','','Empresa')}
+    <div class="grid grid-4 mb-6">
+      ${[['Saldo consolidado','$248.500','wallet'],['Ingresos hoy','$32.100','arrowDown'],['Egresos hoy','$18.640','arrowUp'],['Por aprobar','7','approve']].map(k=>`<div class="card card--pad section"><div class="kpi"><div class="kpi__label">${icon(k[2])} ${k[0]}</div><div class="kpi__value num" style="font-size:22px">${k[1]}</div></div></div>`).join('')}
+    </div>
+    <div class="grid dash-grid">
+      <div class="card card--pad section">
+        <div class="row between wrap mb-2" style="gap:10px">
+          <div><h2 class="h4">Flujo de caja</h2><span class="text-muted" style="font-size:12px" id="cfSub">Últimos 7 días</span></div>
+          <div class="segmented" id="cfRange"><button class="is-active" data-r="semana">Semana</button><button data-r="mes">Mes</button></div>
+        </div>
+        <div class="row wrap" style="gap:16px;margin-bottom:6px">
+          <span class="row" style="gap:6px;font-size:12px;color:var(--slate)"><span style="width:10px;height:10px;border-radius:3px;background:#2C55F5"></span>Ingresos</span>
+          <span class="row" style="gap:6px;font-size:12px;color:var(--slate)"><span style="width:10px;height:10px;border-radius:3px;background:#C2CADF"></span>Egresos</span>
+          <span class="row" style="gap:6px;font-size:12px;font-weight:700;margin-left:auto" id="cfNet"></span>
+        </div>
+        <div id="bars"></div>
+      </div>
+      <div class="grid" style="gap:20px">
+        <div class="list-card section"><div class="list-card__head"><h2 class="h4">Cuentas</h2></div><div class="list-card__body">${[['Operativa ···4410','$182.300'],['Nómina ···9921','$44.200'],['Recaudo ···1180','$22.000']].map(a=>`<div class="prod" style="padding:12px 0"><span class="prod__ic prod__ic--acct">${icon('wallet')}</span><div class="prod__main"><div class="prod__title" style="font-size:13px">${a[0]}</div></div><div class="prod__amt num">${a[1]}</div></div>`).join('')}</div></div>
+        ${panel('Acciones', `<div class="grid grid-2" style="gap:10px"><button class="qa" data-nav="carga-archivo"><span class="qa__ic">${icon('upload')}</span><span class="qa__label">Pago masivo</span></button><button class="qa" data-nav="aprobaciones"><span class="qa__ic">${icon('approve')}</span><span class="qa__label">Aprobar</span></button></div>`)}
+      </div>
+    </div>`;
+    drawCashFlowBars($('#bars'));
+    view.querySelectorAll('#cfRange [data-r]').forEach(b => b.onclick = () => {
+      view.querySelectorAll('#cfRange [data-r]').forEach(x=>x.classList.remove('is-active'));
+      b.classList.add('is-active');
+      drawCashFlowBars($('#bars'), CASH_FLOW[b.dataset.r]);
+    });
+  }
+};
+/* Datos de flujo de caja (miles USD): ingresos vs egresos por rango */
+const CASH_FLOW = {
+  semana: { sub:'Últimos 7 días', labels:['L','M','X','J','V','S','D'], inn:[24.2,32.1,18.4,38.6,26.3,34.0,22.5], out:[15.8,21.4,12.1,26.9,18.2,22.7,14.3] },
+  mes:    { sub:'Últimas 4 semanas', labels:['Sem 1','Sem 2','Sem 3','Sem 4'], inn:[142.5,168.2,155.9,181.4], out:[98.3,120.6,104.2,131.8] },
+};
+/* Gráfico de flujo de caja: barras agrupadas ingresos/egresos con ejes, grilla y valores */
+function drawCashFlowBars(host, d = CASH_FLOW.semana){
+  if(!host) return;
+  const w=560, h=230, padL=44, padB=26, padT=18, iw=w-padL-10, ih=h-padT-padB;
+  const n=d.labels.length, max=Math.ceil(Math.max(...d.inn, ...d.out)*1.15/10)*10;
+  const groupW=iw/n, bw=Math.min(22, groupW*0.28), gapIn=4;
+  const y=v=>padT+ih-(v/max)*ih;
+  const fmtK=v=>'$'+(v>=1000?(v/1000).toFixed(1)+'M':Math.round(v)+'k');
+  const ticks=[0,.25,.5,.75,1].map(t=>{const val=max*t, yy=y(val);
+    return `<line x1="${padL}" x2="${w-8}" y1="${yy}" y2="${yy}" stroke="var(--line-2)" stroke-width="1"/><text x="${padL-8}" y="${yy+4}" text-anchor="end" font-size="10" fill="var(--muted)">${fmtK(val)}</text>`;}).join('');
+  const bars=d.labels.map((lb,i)=>{
+    const cx=padL+groupW*i+groupW/2;
+    const xi=cx-bw-gapIn/2, xo=cx+gapIn/2;
+    const hi=ih*(d.inn[i]/max), ho=ih*(d.out[i]/max);
+    return `<g>
+      <rect x="${xi}" y="${y(d.inn[i])}" width="${bw}" height="${hi}" rx="5" fill="url(#cfIn)"><title>${lb} · Ingresos: ${fmtK(d.inn[i])}</title></rect>
+      <rect x="${xo}" y="${y(d.out[i])}" width="${bw}" height="${ho}" rx="5" fill="#C2CADF"><title>${lb} · Egresos: ${fmtK(d.out[i])}</title></rect>
+      <text x="${xi+bw/2}" y="${y(d.inn[i])-5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--slate)">${fmtK(d.inn[i])}</text>
+      <text x="${cx}" y="${h-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${lb}</text>
+    </g>`;}).join('');
+  const totIn=d.inn.reduce((a,b)=>a+b,0), totOut=d.out.reduce((a,b)=>a+b,0), net=totIn-totOut;
+  const netEl=document.querySelector('#cfNet'); if(netEl) netEl.innerHTML=`<span class="text-muted" style="font-weight:400">Neto</span> <span class="num" style="color:var(--success)">+${fmtK(net)}</span>`;
+  const subEl=document.querySelector('#cfSub'); if(subEl) subEl.textContent=d.sub;
+  host.innerHTML=`<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Flujo de caja: ingresos ${fmtK(totIn)}, egresos ${fmtK(totOut)}, neto +${fmtK(net)}">
+    <defs><linearGradient id="cfIn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C55F5"/><stop offset="1" stop-color="#4C71FC"/></linearGradient></defs>
+    ${ticks}<line x1="${padL}" x2="${w-8}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" stroke-width="1.5"/>${bars}
+  </svg>`;
+}
+
 /* Aprobaciones — cards de Pagos individuales, Cash Management, Anticipos de facturación y Anticipos.
    Aprobar/rechazar queda registrado en DB.approvals (no se elimina sin guardarse). */
 Screens['aprobaciones'] = {
